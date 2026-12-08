@@ -728,7 +728,7 @@
   }
 
   window.alternarSuspensaoSite = async function() {
-    const botao = document.getElementById('botao-suspensao-site');
+    const botao = document.getElementById('botao-manutencao-geral');
     botao.disabled = true;
     try {
       const snapshot = await getDoc(REF_CONFIG_SITE);
