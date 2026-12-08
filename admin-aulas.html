@@ -377,6 +377,7 @@
 </div>
 
 <div class="barra-admin" id="barra-admin" style="display:none; flex-wrap:wrap; gap:8px;">
+  <button type="button" id="botao-suspensao-site" onclick="alternarSuspensaoSite()">Carregando status do site...</button>
   <button type="button" id="botao-manutencao-geral" onclick="alternarManutencaoGeral()">Carregando status...</button>
   <button type="button" id="botao-manutencao-curso" onclick="alternarManutencaoCurso()">Carregando status...</button>
   <button type="button" onclick="fazerLogout()">Sair</button>
@@ -683,6 +684,7 @@
       telaLogin.style.display = 'none';
       painelAdmin.style.display = 'block';
       barraAdmin.style.display = 'flex';
+      await atualizarBotaoSuspensaoSite();
       await atualizarBotaoManutencaoGeral();
       await carregarCursos();
       await atualizarEtapaFinalizacao();
@@ -702,6 +704,56 @@
   });
 
   const REF_CONFIG_PLATAFORMA = doc(db, 'config', 'plataforma');
+  // Documento público somente com o estado de suspensão, consultado pelo Worker da Cloudflare.
+  const REF_CONFIG_SITE = doc(db, 'catalogo_publico', 'controle-site');
+
+  // -------- Suspensão TOTAL do site (controlada pelo administrador) --------
+
+  async function atualizarBotaoSuspensaoSite() {
+    const botao = document.getElementById('botao-suspensao-site');
+    botao.disabled = true;
+    botao.textContent = 'Consultando status do site...';
+    try {
+      const snapshot = await getDoc(REF_CONFIG_SITE);
+      const suspenso = snapshot.exists() && snapshot.data().siteSuspenso === true;
+      botao.textContent = suspenso
+        ? '🔴 Site suspenso — clique para reativar'
+        : '🟢 Site ativo — clique para suspender tudo';
+      botao.style.background = suspenso ? '#FEE2E2' : '#DCFCE7';
+      botao.style.color = suspenso ? '#991B1B' : '#166534';
+      botao.style.borderColor = suspenso ? '#DC2626' : '#16A34A';
+    } catch (erro) {
+      botao.textContent = 'Status do site indisponível';
+      botao.title = erro.message;
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  window.alternarSuspensaoSite = async function() {
+    const botao = document.getElementById('botao-suspensao-site');
+    botao.disabled = true;
+    try {
+      const snapshot = await getDoc(REF_CONFIG_SITE);
+      const estadoAtual = snapshot.exists() && snapshot.data().siteSuspenso === true;
+      const novoEstado = !estadoAtual;
+      const confirmou = confirm(
+        novoEstado
+          ? 'SUSPENDER TODO O SITE? Visitantes verão a página de indisponibilidade em todos os endereços públicos. O painel administrativo continuará acessível para você reativar. Cursos, arquivos e dados serão preservados.'
+          : 'REATIVAR O SITE? Todas as páginas públicas voltarão a funcionar normalmente.'
+      );
+      if (!confirmou) return;
+      await setDoc(REF_CONFIG_SITE, { siteSuspenso: novoEstado }, { merge: true });
+      await atualizarBotaoSuspensaoSite();
+      alert(novoEstado
+        ? 'Suspensão do site ativada. A página de indisponibilidade será exibida aos visitantes.'
+        : 'Site reativado. As páginas públicas voltarão a funcionar.');
+    } catch (erro) {
+      alert('Não foi possível alterar a suspensão do site: ' + erro.message);
+    } finally {
+      botao.disabled = false;
+    }
+  };
 
   // -------- Manutenção GERAL (bloqueia toda a Área do Aluno) --------
 
