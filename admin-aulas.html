@@ -377,8 +377,7 @@
 </div>
 
 <div class="barra-admin" id="barra-admin" style="display:none; flex-wrap:wrap; gap:8px;">
-  <button type="button" id="botao-suspensao-site" onclick="alternarSuspensaoSite()">Carregando status do site...</button>
-  <button type="button" id="botao-manutencao-geral" onclick="alternarManutencaoGeral()">Carregando status...</button>
+  <button type="button" id="botao-manutencao-geral" onclick="alternarSuspensaoSite()">Carregando status do site...</button>
   <button type="button" id="botao-manutencao-curso" onclick="alternarManutencaoCurso()">Carregando status...</button>
   <button type="button" onclick="fazerLogout()">Sair</button>
 </div>
@@ -685,7 +684,6 @@
       painelAdmin.style.display = 'block';
       barraAdmin.style.display = 'flex';
       await atualizarBotaoSuspensaoSite();
-      await atualizarBotaoManutencaoGeral();
       await carregarCursos();
       await atualizarEtapaFinalizacao();
     } else if (usuario) {
@@ -703,14 +701,13 @@
     }
   });
 
-  const REF_CONFIG_PLATAFORMA = doc(db, 'config', 'plataforma');
   // Documento público somente com o estado de suspensão, consultado pelo Worker da Cloudflare.
   const REF_CONFIG_SITE = doc(db, 'catalogo_publico', 'controle-site');
 
   // -------- Suspensão TOTAL do site (controlada pelo administrador) --------
 
   async function atualizarBotaoSuspensaoSite() {
-    const botao = document.getElementById('botao-suspensao-site');
+    const botao = document.getElementById('botao-manutencao-geral');
     botao.disabled = true;
     botao.textContent = 'Consultando status do site...';
     try {
@@ -750,50 +747,6 @@
         : 'Site reativado. As páginas públicas voltarão a funcionar.');
     } catch (erro) {
       alert('Não foi possível alterar a suspensão do site: ' + erro.message);
-    } finally {
-      botao.disabled = false;
-    }
-  };
-
-  // -------- Manutenção GERAL (bloqueia toda a Área do Aluno) --------
-
-  async function atualizarBotaoManutencaoGeral() {
-    const botao = document.getElementById('botao-manutencao-geral');
-    botao.disabled = true;
-    botao.textContent = 'Carregando status...';
-    try {
-      const snapshot = await getDoc(REF_CONFIG_PLATAFORMA);
-      const emManutencao = snapshot.exists() && snapshot.data().emManutencao === true;
-      pintarBotao(botao, emManutencao, 'GERAL');
-    } catch {
-      botao.textContent = 'Status geral indisponível';
-    } finally {
-      botao.disabled = false;
-    }
-  }
-
-  window.alternarManutencaoGeral = async function() {
-    const botao = document.getElementById('botao-manutencao-geral');
-    botao.disabled = true;
-    try {
-      const snapshot = await getDoc(REF_CONFIG_PLATAFORMA);
-      const estadoAtual = snapshot.exists() && snapshot.data().emManutencao === true;
-      const novoEstado = !estadoAtual;
-
-      const confirmou = confirm(
-        novoEstado
-          ? 'Ativar a manutenção GERAL? A Área do Aluno inteira, com TODOS os cursos, vai parar de abrir para os alunos até você desativar de novo.'
-          : 'Desativar a manutenção geral? A plataforma volta a funcionar normalmente para os alunos.'
-      );
-      if (!confirmou) {
-        botao.disabled = false;
-        return;
-      }
-
-      await setDoc(REF_CONFIG_PLATAFORMA, { emManutencao: novoEstado }, { merge: true });
-      pintarBotao(botao, novoEstado, 'GERAL');
-    } catch (erro) {
-      alert('Não foi possível mudar o status geral: ' + erro.message);
     } finally {
       botao.disabled = false;
     }
